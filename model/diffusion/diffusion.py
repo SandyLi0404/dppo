@@ -272,7 +272,12 @@ class DiffusionModel(nn.Module):
                 trajectories: (B, Ta, Da)
         """
         device = self.betas.device
-        sample_data = cond["state"] if "state" in cond else cond["rgb"]
+        if "state" in cond:
+            sample_data = cond["state"]
+        elif "rgb" in cond:
+            sample_data = cond["rgb"]
+        elif "point_cloud" in cond:
+            sample_data = cond["point_cloud"]
         B = len(sample_data)
 
         # Loop

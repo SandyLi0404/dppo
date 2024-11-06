@@ -44,6 +44,9 @@ class StitchedSequenceDataset(torch.utils.data.Dataset):
         img_cond_steps=1,
         max_n_episodes=10000,
         use_img=False,
+        use_joint_state=False,
+        use_point_cloud=False,
+        use_tactile_points=False,
         device="cuda:0",
     ):
         assert (
@@ -54,6 +57,9 @@ class StitchedSequenceDataset(torch.utils.data.Dataset):
         self.img_cond_steps = img_cond_steps
         self.device = device
         self.use_img = use_img
+        self.use_joint_state = use_joint_state
+        self.use_point_cloud = use_point_cloud
+        self.use_tactile_points = use_tactile_points
         self.max_n_episodes = max_n_episodes
         self.dataset_path = dataset_path
 
@@ -87,6 +93,23 @@ class StitchedSequenceDataset(torch.utils.data.Dataset):
                 device
             )  # (total_num_steps, C, H, W)
             log.info(f"Images shape/type: {self.images.shape, self.images.dtype}")
+        if self.use_joint_state:
+            self.joint_states = (
+                torch.from_numpy(dataset["joint_states"][:total_num_steps]).float().to(device)
+            )
+            log.info(f"Joint states shape/type: {self.joint_states.shape, self.joint_states.dtype}")
+        if self.use_point_cloud:
+            self.point_cloud = (
+                torch.from_numpy(dataset["point_cloud"][:total_num_steps]).float().to(device)
+            )
+            log.info(f"Point clouds shape/type: {self.point_cloud.shape, self.point_cloud.dtype}")
+        if self.use_tactile_points:
+            self.tactile_points = (
+                torch.from_numpy(dataset["tactile_points"][:total_num_steps]).float().to(device)
+            )
+            log.info(
+                f"Tactile points shape/type: {self.tactile_points.shape, self.tactile_points.dtype}"
+            )
 
     def __getitem__(self, idx):
         """
@@ -112,6 +135,34 @@ class StitchedSequenceDataset(torch.utils.data.Dataset):
                 ]
             )
             conditions["rgb"] = images
+        if self.use_joint_state:
+            joint_states = self.joint_states[(start - num_before_start) : end]
+            joint_states = torch.stack(
+                [
+                    joint_states[max(num_before_start - t, 0)]
+                    for t in reversed(range(self.cond_steps))
+                ]
+            )
+            conditions["joint_state"] = joint_states
+        if self.use_point_cloud:
+            point_cloud = self.point_cloud[(start - num_before_start) : end]
+            point_cloud = torch.stack(
+                [
+                    point_cloud[max(num_before_start - t, 0)]
+                    for t in reversed(range(self.cond_steps))
+                ]
+            )
+            conditions["point_cloud"] = point_cloud
+        if self.use_tactile_points:
+            tactile_points = self.tactile_points[(start - num_before_start) : end]
+            tactile_points = torch.stack(
+                [
+                    tactile_points[max(num_before_start - t, 0)]
+                    for t in reversed(range(self.cond_steps))
+                ]
+            )
+            conditions["tactile_points"] = tactile_points
+
         batch = Batch(actions, conditions)
         return batch
 
@@ -136,13 +187,15 @@ class StitchedSequenceDataset(torch.utils.data.Dataset):
         """
         num_train = int(len(self.indices) * train_split)
         train_indices = random.sample(self.indices, num_train)
-        val_indices = [i for i in range(len(self.indices)) if i not in train_indices]
+        val_indices = [i for i in self.indices if i not in train_indices]
         self.indices = train_indices
         return val_indices
 
     def __len__(self):
         return len(self.indices)
 
+    def set_indices(self, indices):
+        self.indices = indices
 
 class StitchedSequenceQLearningDataset(StitchedSequenceDataset):
     """

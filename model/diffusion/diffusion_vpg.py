@@ -248,7 +248,12 @@ class VPGDiffusion(DiffusionModel):
                 chain: (B, K + 1, Ta, Da)
         """
         device = self.betas.device
-        sample_data = cond["state"] if "state" in cond else cond["rgb"]
+        if "state" in cond:
+            sample_data = cond["state"]
+        elif "rgb" in cond:
+            sample_data = cond["rgb"]
+        elif "point_cloud" in cond:
+            sample_data = cond["point_cloud"]
         B = len(sample_data)
 
         # Get updated minimum sampling denoising std

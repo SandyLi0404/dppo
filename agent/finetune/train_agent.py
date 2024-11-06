@@ -55,8 +55,9 @@ class TrainAgent:
             obs_dim=cfg.obs_dim,
             action_dim=cfg.action_dim,
             **cfg.env.specific if "specific" in cfg.env else {},
+            **{"easysim_envs_cfg": cfg.easysim_envs} if "easysim_envs" in cfg else {},
         )
-        if not env_type == "furniture":
+        if env_type not in ("furniture", "srl_rummy", "aloha"):
             self.venv.seed(
                 [self.seed + i for i in range(cfg.env.n_envs)]
             )  # otherwise parallel envs might have the same initial states!

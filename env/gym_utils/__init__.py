@@ -33,6 +33,7 @@ def make_async(
     render_offscreen=False,
     reward_shaping=False,
     shape_meta=None,
+    automate_asset_id=None,
     **kwargs,
 ):
     """Create a vectorized environment from multiple copies of an environment,
@@ -68,6 +69,39 @@ def make_async(
            [ 0.03468829,  0.01500225,  0.01230312,  0.01825218]],
           dtype=float32)
     """
+
+    if env_type in ("srl_rummy", "aloha"):
+        import easysim_envs
+        from omegaconf import OmegaConf
+        from env.gym_utils.wrapper.easysim_envs_task import EasySimEnvsTaskMultiStepWrapper
+
+        dict_config = OmegaConf.create(
+            {
+                "task": env_type,
+                "simulator": "isaac_gym",
+                "cfg": {"SIM": {"RENDER": not headless, "NUM_ENVS": num_envs}},
+            }
+        )
+        if "easysim_envs_cfg" in kwargs:
+            dict_config = OmegaConf.merge(dict_config, kwargs["easysim_envs_cfg"])
+        cfg = easysim_envs.get_config_from_dict_config(dict_config)
+
+        cfg.ENV.AUTOMATE_ASSET_ID = automate_asset_id
+        cfg.ENV.RANDOMNESS = randomness
+        cfg.ENV.OBSERVATION_MODALITIES = list(shape_meta.obs.keys())
+
+        env = easysim_envs.make(cfg)
+
+        env = EasySimEnvsTaskMultiStepWrapper(
+            env,
+            n_obs_steps=obs_steps,
+            n_action_steps=act_steps,
+            max_episode_steps=max_episode_steps,
+            normalization_path=normalization_path,
+            shape_meta=shape_meta,
+        )
+
+        return env
 
     if env_type == "furniture":
         from furniture_bench.envs.observation import DEFAULT_STATE_OBS

@@ -1,0 +1,80 @@
+defaults:
+  - _self_
+hydra:
+  run:
+    dir: ${logdir}
+_target_: agent.pretrain.train_diffusion_agent.TrainDiffusionAgent
+
+name: ${env}_pre_ta${horizon_steps}_td${denoising_steps}
+logdir: ${oc.env:DPPO_LOG_DIR}/aloha-pretrain/${name}/${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed}
+train_dataset_path: ${oc.env:DPPO_DATA_DIR}/aloha-00186/train.npz
+
+seed: 42
+device: cuda:0
+env: "00186"
+obs_dim: null
+action_dim: 16
+denoising_steps: 100
+horizon_steps: 16
+cond_steps: 2
+
+wandb:
+  entity: ${oc.env:DPPO_WANDB_ENTITY}
+  project: aloha-${env}-pretrain
+  run: ${now:%Y-%m-%d_%H-%M-%S}_${name}
+
+shape_meta:
+  obs:
+    point_cloud:
+      shape: [3, 512]
+
+train:
+  n_epochs: 1000
+  batch_size: 64
+  learning_rate: 1e-4
+  weight_decay: 1e-6
+  lr_scheduler:
+    first_cycle_steps: 10000
+    warmup_steps: 100
+    min_lr: 1e-5
+  save_model_freq: 500
+  train_split: 0.95
+
+model:
+  _target_: model.diffusion.diffusion.DiffusionModel
+  predict_epsilon: True
+  denoised_clip_value: 1.0
+  network:
+    _target_: model.diffusion.conditional_unet1d.ConditionalUnet1D
+    backbone:
+      _target_: model.common.pointnet_extractor.PointNetEncoder
+      out_channel: 64
+      pointcloud_encoder_cfg:
+        in_channels: 3
+        out_channels: 64
+        use_layernorm: true
+        final_norm: layernorm
+      point_cloud_key: point_cloud
+    action_dim: ${action_dim}
+    cond_encoded_dim: ${eval:'${model.network.backbone.out_channel} * ${cond_steps}'}
+    diffusion_step_embed_dim: 128
+    down_dims: [512, 1024, 2048]
+    kernel_size: 5
+    n_groups: 8
+    cond_predict_scale: True
+  horizon_steps: ${horizon_steps}
+  obs_dim: ${obs_dim}
+  action_dim: ${action_dim}
+  denoising_steps: ${denoising_steps}
+  device: ${device}
+
+ema:
+  decay: 0.995
+
+train_dataset:
+  _target_: agent.dataset.sequence.StitchedSequenceDataset
+  use_point_cloud: True
+  dataset_path: ${train_dataset_path}
+  horizon_steps: ${horizon_steps}
+  cond_steps: ${cond_steps}
+  device: ${device}
