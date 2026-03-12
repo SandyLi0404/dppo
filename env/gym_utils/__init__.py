@@ -1,5 +1,6 @@
 import os
 import json
+import sys
 
 try:
     from collections.abc import Iterable
@@ -69,6 +70,40 @@ def make_async(
            [ 0.03468829,  0.01500225,  0.01230312,  0.01825218]],
           dtype=float32)
     """
+    if env_type == "aloha_isaaclab":
+        from env.gym_utils.async_vector_env import AsyncVectorEnv
+        from env.gym_utils.sync_vector_env import SyncVectorEnv
+        # add isaac_tactile_env to path
+        isaaclab_env_dir = os.path.join(
+            os.path.dirname(__file__), "..", "..", "..", "Isaacsim_tactile_env"
+        )
+        if os.path.isdir(isaaclab_env_dir):
+            sys.path.insert(0, isaaclab_env_dir)
+    
+        from aloha_tactile_env import AlohaTactileEnv
+        from aloha_tactile_cfg import AlohaTactileEnvCfg
+        from env.gym_utils.wrapper.aloha_isaaclab import AlohaIsaacLabWrapper
+
+        def _make_isaaclab_env():
+            cfg = AlohaTactileEnvCfg()
+            cfg.headless = headless
+            cfg.automate_asset_id = automate_asset_id or "00186"
+            env = AlohaTactileEnv(cfg)
+            env = AlohaIsaacLabWrapper(
+                env,
+                n_obs_steps=obs_steps,
+                n_action_steps=act_steps,
+                max_episode_steps=max_episode_steps,
+                normalization_path=normalization_path,
+                shape_meta=shape_meta,
+            )
+            return env
+
+        env_fns = [_make_isaaclab_env for _ in range(num_envs)]
+        return (
+            AsyncVectorEnv(env_fns) if asynchronous else SyncVectorEnv(env_fns)
+        )
+
 
     if env_type in ("srl_rummy", "aloha"):
         import easysim_envs

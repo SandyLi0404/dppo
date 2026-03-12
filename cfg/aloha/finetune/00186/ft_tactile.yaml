@@ -24,9 +24,9 @@ use_ddim: True
 critic_dim: 30
 
 env:
-  n_envs: 100
+  n_envs: 1
   name: ${env_name}
-  env_type: aloha
+  env_type: aloha_isaaclab
   max_episode_steps: 240
   best_reward_threshold_for_success: 1
   specific:
