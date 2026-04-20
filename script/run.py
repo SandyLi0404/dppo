@@ -37,7 +37,7 @@ sys.stderr = open(sys.stderr.fileno(), mode="w", buffering=1)
 @hydra.main(
     version_base=None,
     config_path=os.path.join(
-        os.getcwd(), "cfg"
+        os.getcwd(), "dppo", "cfg"
     ),  # possibly overwritten by --config-path
 )
 def main(cfg: OmegaConf):

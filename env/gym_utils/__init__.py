@@ -1,6 +1,7 @@
 import os
 import json
 import sys
+import numpy as np
 
 try:
     from collections.abc import Iterable
@@ -71,7 +72,6 @@ def make_async(
           dtype=float32)
     """
     if env_type == "aloha_isaaclab":
-        from env.gym_utils.async_vector_env import AsyncVectorEnv
         from env.gym_utils.sync_vector_env import SyncVectorEnv
         # add isaac_tactile_env to path
         isaaclab_env_dir = os.path.join(
@@ -79,7 +79,22 @@ def make_async(
         )
         if os.path.isdir(isaaclab_env_dir):
             sys.path.insert(0, isaaclab_env_dir)
-    
+
+        # AppLauncher must be created before any omni/isaaclab/isaacsim imports
+        import argparse
+        from isaaclab.app import AppLauncher
+        _parser = argparse.ArgumentParser()
+        AppLauncher.add_app_launcher_args(_parser)
+        _launch_args = ["--enable_cameras"]
+        if headless:
+            _launch_args.append("--headless")
+        _args = _parser.parse_args(_launch_args)
+        _app_launcher = AppLauncher(_args)
+        _simulation_app = _app_launcher.app
+
+        import atexit
+        atexit.register(_simulation_app.close)
+
         from aloha_tactile_env import AlohaTactileEnv
         from aloha_tactile_cfg import AlohaTactileEnvCfg
         from env.gym_utils.wrapper.aloha_isaaclab import AlohaIsaacLabWrapper
@@ -88,7 +103,7 @@ def make_async(
             cfg = AlohaTactileEnvCfg()
             cfg.headless = headless
             cfg.automate_asset_id = automate_asset_id or "00186"
-            env = AlohaTactileEnv(cfg)
+            env = AlohaTactileEnv(cfg, simulation_app=_simulation_app)
             env = AlohaIsaacLabWrapper(
                 env,
                 n_obs_steps=obs_steps,
@@ -99,10 +114,24 @@ def make_async(
             )
             return env
 
+        # IsaacSim must run in the main process — use SyncVectorEnv with
+        # overrides to handle dict observations and match the DPPO eval agent API
+        class _IsaacLabSyncVectorEnv(SyncVectorEnv):
+            def reset_arg(self, options_list, **kwargs):
+                observations = []
+                for env, options in zip(self.envs, options_list):
+                    obs = env.reset(options=options, **kwargs)
+                    observations.append(obs)
+                if isinstance(observations[0], np.ndarray):
+                    return np.stack(observations)
+                # dict obs: stack each key across envs
+                return {k: np.stack([o[k] for o in observations]) for k in observations[0]}
+
+            def reset_one_arg(self, env_ind, options=None):
+                return self.envs[env_ind].reset(options=options)
+
         env_fns = [_make_isaaclab_env for _ in range(num_envs)]
-        return (
-            AsyncVectorEnv(env_fns) if asynchronous else SyncVectorEnv(env_fns)
-        )
+        return _IsaacLabSyncVectorEnv(env_fns)
 
 
     if env_type in ("srl_rummy", "aloha"):

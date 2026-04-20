@@ -2,7 +2,7 @@ import gym
 import numpy as np
 import torch
 from collections import deque
-from env.gym_utils.wrapper.furniture_normalizer import LinearNormalizer
+from env.gym_utils.furniture_normalizer import LinearNormalizer
 import logging
 log = logging.getLogger(__name__)
 
@@ -129,8 +129,7 @@ class AlohaIsaacLabWrapper(gym.Env):
             nobs["state"] = state.numpy()
 
         if "point_cloud" in self.shape_meta.obs:
-            # obs["point_cloud"] is (n_obs_steps, 512, 3), DPPO expects (n_obs_steps, 3, 512)
-            pc = obs["point_cloud"]
+            pc = obs["point_cloud"]  # (n_obs_steps, 512, 3)
             if pc.ndim == 3:
                 pc = pc.transpose(0, 2, 1)
             nobs["point_cloud"] = pc
