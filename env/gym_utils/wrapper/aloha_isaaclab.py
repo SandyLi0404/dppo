@@ -118,7 +118,7 @@ class AlohaIsaacLabWrapper(gym.Env):
 
         if "state" in self.shape_meta.obs:
             state = torch.tensor(obs["state"], dtype=torch.float32)  # (n_obs_steps, state_dim)
-            # accumulate raw states for normalizer fitting (mirrors vt-refine)
+            # accumulate raw states for normalizer fitting
             if (
                 len(self.normalizer.stats.states.max) == 0
                 and len(self.normalizer.stats.states.min) == 0
