@@ -80,11 +80,10 @@ class TrainAgent:
         # Batch size for gradient update
         self.batch_size: int = cfg.train.batch_size
 
-        # Build model and load checkpoint
+        # Build model
         self.model = hydra.utils.instantiate(cfg.model)
 
         # Training params
-        self.itr = 0
         self.n_train_itr = cfg.train.n_train_itr
         self.val_freq = cfg.train.val_freq
         self.force_train = cfg.train.get("force_train", False)
@@ -103,6 +102,14 @@ class TrainAgent:
         self.result_path = os.path.join(self.logdir, "result.pkl")
         os.makedirs(self.render_dir, exist_ok=True)
         os.makedirs(self.checkpoint_dir, exist_ok=True)
+
+        # Resume from checkpoint if load_itr is specified
+        load_itr = cfg.get("load_itr", None)
+        self.itr = 0
+        if load_itr is not None:
+            self.load(load_itr)
+            self.itr = load_itr
+            log.info(f"Resumed from checkpoint at iteration {load_itr}")
         self.save_trajs = cfg.train.get("save_trajs", False)
         self.log_freq = cfg.train.get("log_freq", 1)
         self.save_model_freq = cfg.train.save_model_freq

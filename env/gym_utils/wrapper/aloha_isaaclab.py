@@ -67,7 +67,7 @@ class AlohaIsaacLabWrapper(gym.Env):
             )
             log.info(f"Loaded normalization from {normalization_path}")
         self.normalize = normalization_path is not None
-
+        self.state_history = []
         self.env_steps = 0
 
     def reset(self, **kwargs):
@@ -117,8 +117,14 @@ class AlohaIsaacLabWrapper(gym.Env):
         nobs = {}
 
         if "state" in self.shape_meta.obs:
-            # normalize to [-1, 1]
-            state = torch.tensor(obs["state"], dtype=torch.float32)
+            state = torch.tensor(obs["state"], dtype=torch.float32)  # (n_obs_steps, state_dim)
+            # accumulate raw states for normalizer fitting (mirrors vt-refine)
+            if (
+                len(self.normalizer.stats.states.max) == 0
+                and len(self.normalizer.stats.states.min) == 0
+            ):
+                self.state_history.append(state.unsqueeze(0))  # (1, n_obs_steps, state_dim)
+            # normalize to [-1, 1] if stats are available
             if (
                 len(self.normalizer.stats.states.max) > 0
                 and len(self.normalizer.stats.states.min) > 0

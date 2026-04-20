@@ -130,6 +130,14 @@ def make_async(
             def reset_one_arg(self, env_ind, options=None):
                 return self.envs[env_ind].reset(options=options)
 
+            @property
+            def normalizer(self):
+                return self.envs[0].normalizer
+
+            @property
+            def state_history(self):
+                return self.envs[0].state_history
+
         env_fns = [_make_isaaclab_env for _ in range(num_envs)]
         return _IsaacLabSyncVectorEnv(env_fns)
 

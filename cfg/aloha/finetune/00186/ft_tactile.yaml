@@ -57,7 +57,7 @@ train:
   n_critic_warmup_itr: 2
   n_steps: ${eval:'round(${env.max_episode_steps} / ${act_steps})'}
   gamma: 0.999
-  grad_accumulate: 50
+  grad_accumulate: 1  # n_envs=1 → only 30 transitions/itr → update every batch (was 50, designed for n_envs=100)
   actor_lr: 1e-5
   actor_weight_decay: 0
   actor_lr_scheduler:
@@ -79,8 +79,8 @@ train:
   reward_scale_running: True
   reward_scale_const: 1.0
   gae_lambda: 0.95
-  batch_size: 100
-  logprob_batch_size: 100
+  batch_size: 30       # n_envs=1 × n_steps=30 = 30 total transitions
+  logprob_batch_size: 30  # prevents OOM when computing log probs
   update_epochs: 10
   vf_coef: 0.5
   target_kl: 1
